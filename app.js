@@ -87,11 +87,7 @@
   const actDots = document.getElementById('actDots');
   const warmGlow = document.getElementById('warmGlow');
 
-  // Orbiter: baixinha no começo, some no piano e no bolo, volta inteira no cartão final
-  const MUSIC_BY_SCREEN = { cover: 'bg', act1: 'bg', act2: 'bg', act3: 'off', cake: 'off', final: 'full' };
-
   function showScreen(key) {
-    SoundEngine.setMusicMode(MUSIC_BY_SCREEN[key] || 'bg');
     Object.entries(screens).forEach(([k, el]) => {
       el.classList.toggle('active', k === key);
     });
@@ -116,9 +112,9 @@
   }
 
   document.getElementById('btnStart').addEventListener('click', () => {
-    // A musica comeca antes do Web Audio: assim o iPhone ja abre o som como "musica"
-    SoundEngine.startMusic('bg');
     SoundEngine.ensureContext();
+    // Sem musica: so liga o audio mudo que libera o som no iPhone no modo silencioso
+    SoundEngine.startMusic('bg');
     SoundEngine.playSoftTap();
     initAct1();
     showScreen('act1');
@@ -735,8 +731,6 @@
     cakeTapHint.textContent = 'Pedido feito';
     snowBoost = 1.6;
     SoundEngine.playCandleBlow();
-    // A Orbiter volta junto com a vela apagando, ainda dentro do toque dela
-    SoundEngine.setMusicMode('full');
 
     setTimeout(() => {
       snowBoost = 0.9;
