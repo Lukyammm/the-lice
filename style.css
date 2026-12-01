@@ -1301,6 +1301,20 @@ button {
   background: linear-gradient(180deg, #fff6dc 0%, #f7d280 80%, #e5ad49 100%);
   box-shadow: inset 0 0 16px rgba(255, 248, 220, 0.9), 0 0 22px rgba(244, 197, 108, 0.85);
   z-index: 2;
+}
+
+/* Pulso da tecla iluminada so com opacidade: leve no iPhone (o filtro de brilho pesava) */
+.key-white.target::after,
+.key-black.target::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  background: rgba(255, 252, 235, 0.45);
+  pointer-events: none;
   animation: keyPulse 1.15s ease-in-out infinite alternate;
 }
 
@@ -1357,7 +1371,6 @@ button {
   border-color: #fff2cb;
   box-shadow: 0 0 22px rgba(244, 197, 108, 0.95);
   z-index: 5;
-  animation: keyPulse 1.15s ease-in-out infinite alternate;
 }
 
 .key-black.target .key-label {
@@ -1372,8 +1385,8 @@ button {
 }
 
 @keyframes keyPulse {
-  0% { filter: brightness(0.96); }
-  100% { filter: brightness(1.12); }
+  0% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
 .piano-controls {

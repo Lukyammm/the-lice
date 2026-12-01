@@ -5,7 +5,7 @@ const SoundEngine = (() => {
   let masterGain = null;
   let reverbNode = null;
   const muted = false; // o site nao tem mais botao de mudo: o som fica sempre ligado
-  const MASTER = 1.7;
+  const MASTER = 1.25;
 
   // iPhone: sem isso o Web Audio fica mudo quando o celular esta no modo silencioso.
   // iOS 17+ tem a Audio Session API. Alem dela, a Orbiter toca num elemento <audio>
@@ -285,18 +285,48 @@ const SoundEngine = (() => {
     'D6': 1174.66
   };
 
-  function createImpulseResponse(audioCtx, duration = 2.4, decay = 2.8) {
-    const rate = audioCtx.sampleRate;
-    const length = Math.floor(rate * duration);
-    const impulse = audioCtx.createBuffer(2, length, rate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = impulse.getChannelData(ch);
-      for (let i = 0; i < length; i++) {
-        const env = Math.pow(1 - i / length, decay);
-        data[i] = (Math.random() * 2 - 1) * env * 0.45;
-      }
+  // Eco leve feito com dois atrasos realimentados. O reverb anterior (convolucao de 2,2 s)
+  // pesava demais no processador do celular e o piano chiava.
+  function buildLightReverb(c, out) {
+    const input = c.createGain();
+    const wet = c.createGain();
+    wet.gain.value = 0.3;
+    [[0.113, 0.34], [0.171, 0.28]].forEach(([time, feedback]) => {
+      const d = c.createDelay(1);
+      d.delayTime.value = time;
+      const damp = c.createBiquadFilter();
+      damp.type = 'lowpass';
+      damp.frequency.value = 2400;
+      const fb = c.createGain();
+      fb.gain.value = feedback;
+      input.connect(d);
+      d.connect(damp);
+      damp.connect(fb);
+      fb.connect(d);
+      damp.connect(wet);
+    });
+    wet.connect(out);
+    return input;
+  }
+
+  // Limite de notas soando juntas: passou disso, a mais antiga some rapido.
+  const MAX_VOICES = 14;
+  const voices = [];
+
+  function registerVoice(c, voiceGain, endTime, oscs) {
+    const now = c.currentTime;
+    for (let i = voices.length - 1; i >= 0; i--) {
+      if (voices[i].end <= now) voices.splice(i, 1);
     }
-    return impulse;
+    voices.push({ g: voiceGain, end: endTime, oscs });
+    while (voices.length > MAX_VOICES) {
+      const old = voices.shift();
+      try { old.g.gain.setTargetAtTime(0, now, 0.015); } catch (e) { /* ja acabou */ }
+      // desliga de verdade, senao os osciladores seguem gastando processador ate o fim da nota
+      old.oscs.forEach((o) => {
+        try { o.stop(now + 0.09); } catch (e) { /* ja parou */ }
+      });
+    }
   }
 
   function ensureContext() {
@@ -304,27 +334,24 @@ const SoundEngine = (() => {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
       try {
-        ctx = new AudioCtx();
+        try {
+          ctx = new AudioCtx({ latencyHint: 'balanced' });
+        } catch (e) {
+          ctx = new AudioCtx();
+        }
         masterGain = ctx.createGain();
         masterGain.gain.value = MASTER;
 
-        // Compressor: deixa piano e efeitos mais altos no alto-falante do celular sem estourar
+        // Limitador: segura os picos para o som nunca estourar no alto-falante
         const comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -18;
-        comp.knee.value = 10;
-        comp.ratio.value = 4;
-        comp.attack.value = 0.004;
-        comp.release.value = 0.25;
+        comp.threshold.value = -12;
+        comp.knee.value = 4;
+        comp.ratio.value = 12;
+        comp.attack.value = 0.002;
+        comp.release.value = 0.2;
         comp.connect(ctx.destination);
 
-        // Reverb leve de sala
-        reverbNode = ctx.createConvolver();
-        reverbNode.buffer = createImpulseResponse(ctx, 2.2, 2.6);
-
-        const wetGain = ctx.createGain();
-        wetGain.gain.value = 0.34;
-        reverbNode.connect(wetGain);
-        wetGain.connect(masterGain);
+        reverbNode = buildLightReverb(ctx, masterGain);
 
         masterGain.connect(comp);
       } catch (e) {
@@ -353,68 +380,61 @@ const SoundEngine = (() => {
     }, { passive: true, capture: true });
   });
 
-  function playPianoNote(noteName, velocity = 0.72, duration = 2.4, delaySec = 0) {
+  // Nota de piano leve: 2 osciladores por nota (antes eram 5), cauda curta.
+  function playPianoNote(noteName, velocity = 0.72, duration = 1.8, delaySec = 0) {
     const c = ensureContext();
     if (!c || muted) return;
     const freq = NOTE_FREQS[noteName];
     if (!freq) return;
 
     const now = c.currentTime + delaySec;
+    const dur = Math.min(duration, 2.2);
 
     const filter = c.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(Math.min(2600, freq * 5.2), now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(480, freq * 1.9), now + duration * 0.7);
-    filter.Q.value = 0.7;
+    filter.frequency.setValueAtTime(Math.min(3000, freq * 5), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(520, freq * 2), now + dur * 0.6);
+    filter.Q.value = 0.6;
 
     const noteGain = c.createGain();
-    const peak = 0.24 * velocity;
+    const peak = 0.3 * velocity;
     noteGain.gain.setValueAtTime(0.0001, now);
-    noteGain.gain.linearRampToValueAtTime(peak, now + 0.014);
-    noteGain.gain.exponentialRampToValueAtTime(peak * 0.42, now + 0.32);
-    noteGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    noteGain.gain.linearRampToValueAtTime(peak, now + 0.012);
+    noteGain.gain.exponentialRampToValueAtTime(peak * 0.4, now + 0.3);
+    noteGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
-    const partials = [
-      { mult: 1.0, type: 'triangle', gain: 0.78, detune: -2 },
-      { mult: 1.0, type: 'sine', gain: 0.55, detune: 2.2 },
-      { mult: 2.0, type: 'sine', gain: 0.22, detune: 0 },
-      { mult: 3.0, type: 'sine', gain: 0.06, detune: 1 }
-    ];
+    const body = c.createOscillator();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(freq, now);
 
-    partials.forEach((p) => {
-      const osc = c.createOscillator();
-      const g = c.createGain();
-      osc.type = p.type;
-      osc.frequency.setValueAtTime(freq * p.mult, now);
-      osc.detune.setValueAtTime(p.detune, now);
-      g.gain.value = p.gain;
-      osc.connect(g);
-      g.connect(filter);
-      osc.start(now);
-      osc.stop(now + duration + 0.05);
-    });
+    const bright = c.createOscillator();
+    bright.type = 'sine';
+    bright.frequency.setValueAtTime(freq * 2, now);
+    const brightGain = c.createGain();
+    brightGain.gain.value = 0.22;
 
-    const hammerOsc = c.createOscillator();
-    const hammerGain = c.createGain();
-    hammerOsc.type = 'sine';
-    hammerOsc.frequency.setValueAtTime(freq * 0.5, now);
-    hammerGain.gain.setValueAtTime(0.035 * velocity, now);
-    hammerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
-    hammerOsc.connect(hammerGain);
-    hammerGain.connect(noteGain);
-    hammerOsc.start(now);
-    hammerOsc.stop(now + 0.05);
-
+    body.connect(filter);
+    bright.connect(brightGain);
+    brightGain.connect(filter);
     filter.connect(noteGain);
-    noteGain.connect(masterGain);
-    noteGain.connect(reverbNode);
+
+    const voiceGain = c.createGain();
+    noteGain.connect(voiceGain);
+    voiceGain.connect(masterGain);
+    voiceGain.connect(reverbNode);
+
+    body.start(now);
+    bright.start(now);
+    body.stop(now + dur + 0.05);
+    bright.stop(now + dur + 0.05);
+
+    registerVoice(c, voiceGain, now + dur + 0.05, [body, bright]);
   }
 
   function playWaltzChord(bassNote, upperNotes = [], velocity = 0.44) {
-    playPianoNote(bassNote, velocity * 1.05, 2.8, 0);
+    playPianoNote(bassNote, velocity * 0.95, 2.0, 0);
     upperNotes.forEach((n, idx) => {
-      playPianoNote(n, velocity * 0.72, 2.0, 0.18 + idx * 0.025);
-      playPianoNote(n, velocity * 0.45, 1.5, 0.52 + idx * 0.02);
+      playPianoNote(n, velocity * 0.6, 1.5, 0.18 + idx * 0.03);
     });
   }
 
