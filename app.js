@@ -116,8 +116,9 @@
   }
 
   document.getElementById('btnStart').addEventListener('click', () => {
-    SoundEngine.ensureContext();
+    // A musica comeca antes do Web Audio: assim o iPhone ja abre o som como "musica"
     SoundEngine.startMusic('bg');
+    SoundEngine.ensureContext();
     SoundEngine.playSoftTap();
     initAct1();
     showScreen('act1');
@@ -734,6 +735,8 @@
     cakeTapHint.textContent = 'Pedido feito';
     snowBoost = 1.6;
     SoundEngine.playCandleBlow();
+    // A Orbiter volta junto com a vela apagando, ainda dentro do toque dela
+    SoundEngine.setMusicMode('full');
 
     setTimeout(() => {
       snowBoost = 0.9;
