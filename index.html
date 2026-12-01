@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#091120" />
+  <title>The Lice · 01 de Dezembro</title>
+  <meta name="description" content="Missão Aniversário · Edição Finlândia (-7°C)" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Atmospheric Nordic Night Backdrop -->
+  <div class="sky-backdrop" aria-hidden="true">
+    <div class="aurora aurora-1"></div>
+    <div class="aurora aurora-2"></div>
+    <div class="stars"></div>
+    <div class="warm-glow" id="warmGlow"></div>
+  </div>
+  <canvas id="snowCanvas" aria-hidden="true"></canvas>
+
+  <!-- Fixed Minimal Top Bar -->
+  <header class="top-bar">
+    <div class="telemetry-pill" title="Inferno gelado vs. sauna tamanho cidade">
+      <span class="dot-cold"></span>
+      <span>FI -7°C</span>
+      <span class="sep">·</span>
+      <span class="dot-hot"></span>
+      <span>FOR 32°C</span>
+    </div>
+    <div class="top-actions">
+      <div class="act-dots" id="actDots" aria-label="Progresso">
+        <span class="act-dot" data-act="1"></span>
+        <span class="act-dot" data-act="2"></span>
+        <span class="act-dot" data-act="3"></span>
+      </div>
+      <button class="sound-btn" id="soundToggle" type="button" aria-label="Alternar som" title="Som">
+        <svg class="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg class="icon-sound-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <!-- ==================== SCREEN 0: COVER ==================== -->
+    <section class="screen screen-cover active" id="screenCover">
+      <div class="nordic-window-frame">
+        <div class="window-glass">
+          <!-- Illustrated 1300s Swedish Castle & Snowy Horizon -->
+          <svg class="castle-scene" viewBox="0 0 320 210" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Janela com vista para o castelo na neve">
+            <defs>
+              <linearGradient id="moonGlow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f7dfaa" stop-opacity="0.95"/>
+                <stop offset="100%" stop-color="#e5b363" stop-opacity="0.65"/>
+              </linearGradient>
+              <radialGradient id="moonHalo" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#f7dfaa" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="#f7dfaa" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="snowHill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#dce7f5" stop-opacity="0.9"/>
+                <stop offset="100%" stop-color="#8fa6c4" stop-opacity="0.75"/>
+              </linearGradient>
+              <linearGradient id="castleStone" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#223352"/>
+                <stop offset="100%" stop-color="#111b2e"/>
+              </linearGradient>
+            </defs>
+            <!-- Moon & Halo -->
+            <circle cx="248" cy="48" r="46" fill="url(#moonHalo)"/>
+            <circle cx="248" cy="48" r="14" fill="url(#moonGlow)"/>
+            <!-- Tiny Stars -->
+            <circle cx="52" cy="34" r="1.2" fill="#f7e8c8" opacity="0.85"/>
+            <circle cx="96" cy="22" r="1" fill="#dce8ff" opacity="0.7"/>
+            <circle cx="144" cy="42" r="1.4" fill="#f7e8c8" opacity="0.9"/>
+            <circle cx="188" cy="26" r="1" fill="#dce8ff" opacity="0.65"/>
+            <circle cx="282" cy="78" r="1.1" fill="#f7e8c8" opacity="0.75"/>
+            <circle cx="38" cy="76" r="1" fill="#dce8ff" opacity="0.6"/>
+            <!-- Distant Pine Ridge -->
+            <path d="M0 165 Q55 142 115 156 T240 150 T320 162 L320 210 L0 210 Z" fill="#132138"/>
+            <!-- 1300s Swedish Stone Castle Silhouette -->
+            <g class="castle-group">
+              <!-- Main keep -->
+              <rect x="114" y="104" width="92" height="58" fill="url(#castleStone)"/>
+              <!-- Left tower -->
+              <rect x="92" y="88" width="28" height="74" fill="url(#castleStone)"/>
+              <polygon points="88,88 106,66 124,88" fill="#1a2944"/>
+              <path d="M91 88 L106 67 L121 88" stroke="#dce7f5" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
+              <!-- Center tall tower -->
+              <rect x="145" y="76" width="32" height="86" fill="url(#castleStone)"/>
+              <polygon points="141,76 161,50 181,76" fill="#1c2c4a"/>
+              <path d="M144 76 L161 51 L178 76" stroke="#dce7f5" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>
+              <!-- Right turret -->
+              <rect x="198" y="94" width="26" height="68" fill="url(#castleStone)"/>
+              <polygon points="195,94 211,74 227,94" fill="#1a2944"/>
+              <path d="M197 94 L211 75 L225 94" stroke="#dce7f5" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>
+              <!-- Battlements -->
+              <rect x="122" y="99" width="7" height="6" fill="#223352"/>
+              <rect x="133" y="99" width="7" height="6" fill="#223352"/>
+              <rect x="180" y="99" width="7" height="6" fill="#223352"/>
+              <rect x="190" y="99" width="7" height="6" fill="#223352"/>
+              <!-- Warm Glowing Castle Windows -->
+              <rect x="103" y="102" width="5" height="9" rx="2.5" fill="#f7c873" class="castle-win"/>
+              <rect x="103" y="122" width="5" height="9" rx="2.5" fill="#f7c873" opacity="0.65"/>
+              <rect x="158" y="90" width="6" height="11" rx="3" fill="#ffd98a" class="castle-win"/>
+              <rect x="158" y="114" width="6" height="11" rx="3" fill="#f7c873" opacity="0.8"/>
+              <rect x="130" y="122" width="5" height="9" rx="2.5" fill="#f7c873" opacity="0.75"/>
+              <rect x="184" y="122" width="5" height="9" rx="2.5" fill="#f7c873" opacity="0.85"/>
+              <rect x="208" y="108" width="5" height="9" rx="2.5" fill="#ffd98a" class="castle-win"/>
+              <!-- Castle Gate -->
+              <path d="M153 162 V146 A8 8 0 0 1 169 146 V162 Z" fill="#0b1220"/>
+            </g>
+            <!-- Foreground Snowy Ground -->
+            <path d="M0 164 Q80 154 162 162 T320 158 L320 210 L0 210 Z" fill="url(#snowHill)"/>
+            <!-- Pine trees left & right -->
+            <g fill="#122136">
+              <polygon points="34,174 44,140 54,174"/>
+              <polygon points="50,178 62,132 74,178"/>
+              <polygon points="258,176 270,134 282,176"/>
+              <polygon points="276,174 286,144 296,174"/>
+            </g>
+          </svg>
+          <div class="window-mullions" aria-hidden="true">
+            <span class="mullion-v"></span>
+            <span class="mullion-h"></span>
+          </div>
+          <div class="window-caption">Castelo sueco · c. 1300 · Finlândia</div>
+        </div>
+      </div>
+
+      <div class="cover-content">
+        <p class="eyebrow">01 DE DEZEMBRO · MISSÃO ANIVERSÁRIO</p>
+        <h1 class="display-title">The Lice</h1>
+        <p class="subtitle-joke">("A" Lice, e hoje sem mansplaining)</p>
+        <p class="lead-copy">
+          Liga o som :) s2
+        </p>
+        <button class="btn-primary" id="btnStart" type="button">
+          <span>Abrir presente</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== ACT 1: 108 CRYSTAL BALLS + PRADA ==================== -->
+    <section class="screen screen-act1" id="screenAct1">
+      <div class="screen-header">
+        <p class="eyebrow">ATO I · CASA NOVA, COLUNA VELHA</p>
+        <h2 class="section-title">A Saga das 108 Bolinhas</h2>
+        <p class="section-sub" id="act1Prompt">
+          Antes da festa: o lustre do apartamento novo ainda não brilha sozinho.
+          Toque ou passe o dedo nas bolinhas embaçadas para limpar.
+        </p>
+      </div>
+
+      <div class="chandelier-card">
+        <div class="counter-row">
+          <span class="counter-label">LIMPEZA METÓDICA</span>
+          <span class="counter-value"><strong id="crystalCount">0</strong> / 108</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="crystalBar"></div>
+        </div>
+
+        <div class="chandelier-stage" id="chandelierStage">
+          <!-- Brass frame top SVG -->
+          <svg class="chandelier-crown" viewBox="0 0 320 74" fill="none" aria-hidden="true">
+            <line x1="160" y1="0" x2="160" y2="26" stroke="#d8ad62" stroke-width="2.5"/>
+            <path d="M52 54 Q160 12 268 54" stroke="#d8ad62" stroke-width="2.2" fill="none"/>
+            <path d="M96 62 Q160 28 224 62" stroke="#c89a4d" stroke-width="1.6" fill="none" opacity="0.8"/>
+            <ellipse cx="160" cy="28" rx="14" ry="5" fill="#d8ad62"/>
+            <circle cx="52" cy="54" r="3" fill="#f3d28c"/>
+            <circle cx="268" cy="54" r="3" fill="#f3d28c"/>
+          </svg>
+          <!-- Interactive Crystal Grid (9 crystals jumping counter to 108) -->
+          <div class="crystals-grid" id="crystalsGrid"></div>
+        </div>
+
+        <p class="micro-status" id="act1Status">Toque em cada cristal para lavar na mão com água e sabão.</p>
+      </div>
+
+      <!-- Reward Card Revealed at 108/108 -->
+      <div class="reward-modal" id="pradaReward" aria-hidden="true">
+        <div class="reward-inner">
+          <span class="badge-gold">CONQUISTA DESBLOQUEADA · 108/108</span>
+          <h3 class="reward-title">Melhor Lustradora de Lustre da Finlândia</h3>
+          <p class="reward-desc">E no meio das caixas da mudança, caiu um item lendário:</p>
+
+          <div class="prada-card">
+            <div class="prada-tag">
+              <span class="prada-brand">PRADA</span>
+              <span class="prada-price">€45 · BRECHÓ DA SUÉCIA</span>
+            </div>
+            <svg class="prada-shoe" viewBox="0 0 180 86" fill="none" aria-hidden="true">
+              <path d="M24 22 C36 22 50 40 72 52 C92 63 116 64 148 62 C158 61 164 65 162 70 C158 75 130 76 96 74 C66 72 48 56 36 48 L36 74 L28 74 L28 40 C24 34 18 27 24 22 Z" fill="#101522" stroke="#e9c173" stroke-width="1.8"/>
+              <path d="M78 55 L110 61" stroke="#e9c173" stroke-width="1.2" opacity="0.65"/>
+              <polygon points="104,58 112,58 108,65" fill="#e9c173"/>
+              <line x1="18" y1="76" x2="166" y2="76" stroke="#e9c173" stroke-width="1" opacity="0.25"/>
+            </svg>
+            <p class="prada-caption">
+              Dos mesmos criadores de <em>O Diabo Veste Prada</em>:<br/>
+              <strong>Alice Veste Prada.</strong> (Pei bufo no carrinho antes que levassem.)
+            </p>
+          </div>
+
+          <button class="btn-primary" id="btnToAct2" type="button">
+            <span>Seguir (sem grude)</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ACT 2: BRAZIL-FINLAND SURVIVAL ==================== -->
+    <section class="screen screen-act2" id="screenAct2">
+      <div class="screen-header">
+        <p class="eyebrow">ATO II · BRASIL &amp; FINLÂNDIA</p>
+        <h2 class="section-title">Manual Oficial da Casa Nova</h2>
+        <div class="quiz-step-bar">
+          <span id="quizCounter">PERGUNTA 1 DE 4</span>
+          <span class="quiz-tag" id="quizTag">CEARENSÊS</span>
+        </div>
+      </div>
+
+      <div class="quiz-card" id="quizCard">
+        <p class="quiz-question" id="quizQuestion"></p>
+        <div class="quiz-options" id="quizOptions"></div>
+
+        <!-- Special Interactive Passinho Stage (visible on card 4) -->
+        <div class="passinho-stage hidden" id="passinhoStage">
+          <div class="nordic-floor">
+            <div class="floor-lights"></div>
+            <div class="dancer-wrap" id="dancerWrap">
+              <svg class="dancer-svg" viewBox="0 0 100 120" fill="none" aria-hidden="true">
+                <!-- Head -->
+                <circle cx="50" cy="22" r="10" fill="#f4cf86"/>
+                <!-- Cozy scarf -->
+                <path d="M40 34 Q50 38 60 34" stroke="#7eb8ff" stroke-width="4" stroke-linecap="round"/>
+                <!-- Torso -->
+                <line x1="50" y1="33" x2="50" y2="70" stroke="#f2f5fb" stroke-width="5" stroke-linecap="round"/>
+                <!-- Arms -->
+                <path class="arm-l" d="M50 42 L28 54 L20 42" stroke="#f2f5fb" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path class="arm-r" d="M50 42 L72 34 L82 48" stroke="#f2f5fb" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- Legs -->
+                <path class="leg-l" d="M50 70 L36 92 L28 108" stroke="#f2f5fb" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path class="leg-r" d="M50 70 L66 90 L76 108" stroke="#f2f5fb" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- Prada accent shoes -->
+                <circle cx="27" cy="110" r="4" fill="#e9c173"/>
+                <circle cx="77" cy="110" r="4" fill="#e9c173"/>
+              </svg>
+            </div>
+            <div class="stamp-history" id="stampHistory">HISTÓRIA FEITA NO PRÉDIO</div>
+          </div>
+          <button class="btn-passinho" id="btnPassinho" type="button">
+            Inaugurar o Passinho do Romano
+          </button>
+        </div>
+
+        <div class="quiz-feedback hidden" id="quizFeedback">
+          <p id="quizFeedbackText"></p>
+          <button class="btn-secondary" id="btnQuizNext" type="button">Próxima</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ACT 3: PIANO LESSON 0 ==================== -->
+    <section class="screen screen-act3" id="screenAct3">
+      <!-- Intro before keyboard -->
+      <div class="piano-intro" id="pianoIntro">
+        <p class="eyebrow">ATO III · AULA 0 (ANTES DA TESE)</p>
+        <blockquote class="chat-quote">
+          “Eu quero sim fazer aula com você,<br/>mas só depois da tese kkk”
+        </blockquote>
+        <p class="lead-copy">
+          Como a tese ainda tá aí e hoje é 1º de dezembro, resolvi adiantar a <strong>Aula 0</strong>.
+          Não precisa saber ler partitura: é só ir tocando nas teclas iluminadas, no seu ritmo.
+        </p>
+        <div class="song-chip">
+          <span class="music-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+          <div>
+            <strong>Je te laisserai des mots</strong>
+            <span>Patrick Watson · Valsa em Ré maior / Si menor</span>
+          </div>
+        </div>
+        <button class="btn-primary" id="btnStartPiano" type="button">
+          <span>Sentar no piano</span>
+        </button>
+      </div>
+
+      <!-- Active Playable Piano Stage -->
+      <div class="piano-stage hidden" id="pianoStage">
+        <div class="piano-top">
+          <div class="piano-title-row">
+            <div>
+              <p class="eyebrow">AULA 0 · PATRICK WATSON</p>
+              <h2 class="piano-song-name">Je te laisserai des mots</h2>
+            </div>
+            <span class="note-counter" id="pianoProgressText">0 / 32</span>
+          </div>
+          <div class="progress-track thin">
+            <div class="progress-fill" id="pianoProgressBar"></div>
+          </div>
+        </div>
+
+        <!-- Mini Castle Window & String Lights Reacting to Notes -->
+        <div class="piano-visual-window" id="pianoWindow">
+          <div class="string-lights" id="stringLights" aria-hidden="true"></div>
+          <div class="piano-lyric" id="pianoLyric">Toque a tecla iluminada para começar</div>
+          <div class="piano-hint-pill" id="pianoNextHint">Próxima nota: Si (B)</div>
+          <div class="piano-particles" id="pianoParticles" aria-hidden="true"></div>
+        </div>
+
+        <!-- 11-White-Key Interactive Keyboard (D4 to G5) -->
+        <div class="keyboard-frame">
+          <div class="piano-keys" id="pianoKeys" role="application" aria-label="Piano interativo"></div>
+        </div>
+
+        <div class="piano-controls">
+          <button class="btn-ghost" id="btnAutoDemo" type="button">Ouvir tocando sozinho</button>
+          <button class="btn-ghost hidden" id="btnSkipToCake" type="button">Ir para o bolo</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ACT 3B: BIRTHDAY CAKE ==================== -->
+    <section class="screen screen-cake" id="screenCake">
+      <div class="cake-content">
+        <p class="eyebrow">01 DE DEZEMBRO · HORA DO PEDIDO</p>
+        <h2 class="section-title">Pelo menos este você não precisou assar</h2>
+        <p class="section-sub" id="cakeSub">
+          Já que hoje você teve que fazer o próprio bolo, nesse aqui não tem louça pra lavar.
+          Faz um pedido e toca na chama para apagar a vela.
+        </p>
+
+        <div class="cake-stage">
+          <button class="cake-btn" id="btnBlowCandle" type="button" aria-label="Apagar a vela do bolo">
+            <svg class="cake-svg" viewBox="0 0 240 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="flameAura" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ffd982" stop-opacity="0.65"/>
+                  <stop offset="100%" stop-color="#ffd982" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="flameGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#fff8d6"/>
+                  <stop offset="55%" stop-color="#ffbe4f"/>
+                  <stop offset="100%" stop-color="#ea6d2a"/>
+                </linearGradient>
+                <linearGradient id="cakeBody" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#4e322b"/>
+                  <stop offset="100%" stop-color="#351f1a"/>
+                </linearGradient>
+                <linearGradient id="frostingGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#fff5e4"/>
+                  <stop offset="100%" stop-color="#edd9bd"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Flame Group -->
+              <g class="flame-group" id="flameGroup">
+                <circle cx="120" cy="56" r="36" fill="url(#flameAura)" class="flame-halo"/>
+                <path class="flame-shape" d="M120 34 C128 47 132 58 128 66 C125 71 115 71 112 66 C108 58 112 47 120 34 Z" fill="url(#flameGrad)"/>
+                <path d="M120 48 C123 54 124 61 120 65 C116 61 117 54 120 48 Z" fill="#fffdf0"/>
+              </g>
+
+              <!-- Smoke Wisp (shown after blown out) -->
+              <g class="smoke-group" id="smokeGroup">
+                <path d="M120 72 Q113 58 122 46 T118 22" stroke="#d9e4f5" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.7"/>
+                <path d="M124 68 Q131 54 124 40" stroke="#d9e4f5" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.45"/>
+              </g>
+
+              <!-- Wick & Candle -->
+              <line x1="120" y1="69" x2="120" y2="78" stroke="#222" stroke-width="2.2" stroke-linecap="round"/>
+              <rect x="113" y="78" width="14" height="44" rx="3" fill="#f7efe0" stroke="#e4cfa6" stroke-width="1.2"/>
+              <path d="M113 88 L127 84 M113 98 L127 94 M113 108 L127 104" stroke="#df9e52" stroke-width="1.8" opacity="0.7"/>
+
+              <!-- Plate -->
+              <ellipse cx="120" cy="198" rx="88" ry="16" fill="#1f3150" stroke="#d8ad62" stroke-width="1.4" opacity="0.9"/>
+              <ellipse cx="120" cy="195" rx="70" ry="11" fill="#16243d"/>
+
+              <!-- Cake Base -->
+              <rect x="56" y="130" width="128" height="62" rx="12" fill="url(#cakeBody)"/>
+              <!-- Filling stripe -->
+              <rect x="56" y="160" width="128" height="7" fill="#e9c89b" opacity="0.75"/>
+              <!-- Frosting Top + Drips -->
+              <path d="M54 134 C54 122 80 116 120 116 C160 116 186 122 186 134 L186 144 C178 144 176 154 168 154 C160 154 159 141 151 141 C143 141 141 157 132 157 C123 157 122 142 114 142 C105 142 103 153 94 153 C86 153 84 141 76 141 C68 141 66 150 59 150 C55 150 54 143 54 134 Z" fill="url(#frostingGrad)"/>
+              <!-- Little berries / gold pearls on top -->
+              <circle cx="78" cy="126" r="4" fill="#d96b6b"/>
+              <circle cx="96" cy="122" r="3.5" fill="#e9c173"/>
+              <circle cx="144" cy="122" r="3.5" fill="#e9c173"/>
+              <circle cx="162" cy="126" r="4" fill="#d96b6b"/>
+            </svg>
+          </button>
+          <p class="tap-hint" id="cakeTapHint">Toque na chama</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FINAL CARD ==================== -->
+    <section class="screen screen-final" id="screenFinal">
+      <div class="final-card">
+        <div class="final-badge-row">
+          <span class="eyebrow">DE FORTALEZA PARA A FINLÂNDIA · 01.12</span>
+        </div>
+        <h2 class="final-title">Feliz aniversário, Lice.</h2>
+
+        <div class="final-letter" id="finalLetter">
+          <p>
+            Já faz uns bons anos desde a época do MSN, e dá gosto ver onde você chegou hoje.
+            Casa nova, tese quase no fim, vida construída aí no frio e ainda sobrando gás pra levantar sofá sozinha e lavar 108 bolinhas de lustre na mão.
+          </p>
+          <p>
+            Obrigado por continuar por perto mesmo de tão longe, por me puxar pro chão quando eu tô viajando demais e por manter essa amizade inteira sem deixar esfriar (mesmo com sensação térmica de -7°C).
+          </p>
+          <p>
+            Igual você falou de quando ouve <em>Orbiter</em>, mesmo daqui de longe eu sigo torcendo por você e feliz demais por ver essa fase boa acontecendo.
+          </p>
+          <p>
+            Aproveita teu dia, teu bolo e a casa nova. Feliz vida, chuchu.
+          </p>
+        </div>
+
+        <div class="letter-sign">
+          <span>Luky</span>
+          <span class="orbiter-tag">♫ Orbiter · em órbita entre o Ceará e a Finlândia</span>
+        </div>
+
+        <!-- Collectible Piano Lesson 1 Voucher -->
+        <div class="voucher-card">
+          <div class="voucher-notch left"></div>
+          <div class="voucher-notch right"></div>
+          <div class="voucher-head">
+            <span>VALE OFICIAL · AULA 1 DE PIANO</span>
+            <span class="voucher-price">€0</span>
+          </div>
+          <p class="voucher-song">Je te laisserai des mots · Patrick Watson</p>
+          <div class="voucher-meta">
+            <span>Prof.: Luky</span>
+            <span>·</span>
+            <span>Mais barato que a Prada</span>
+            <span>·</span>
+            <span>Válido pós-tese</span>
+          </div>
+        </div>
+
+        <div class="final-actions">
+          <button class="btn-primary" id="btnReplayPiano" type="button">
+            <span>Tocar o piano de novo</span>
+          </button>
+          <button class="btn-ghost" id="btnRestartAll" type="button">
+            Rever do começo
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
