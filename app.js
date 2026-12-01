@@ -91,11 +91,7 @@
     Object.entries(screens).forEach(([k, el]) => {
       el.classList.toggle('active', k === key);
     });
-    try {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (e) {
-      window.scrollTo(0, 0);
-    }
+    window.scrollTo(0, 0);
 
     const actMap = { act1: 1, act2: 2, act3: 3, cake: 3, final: 4 };
     const currentAct = actMap[key] || 0;
@@ -357,11 +353,8 @@
       const r = quizFeedback.getBoundingClientRect();
       const viewH = window.innerHeight || document.documentElement.clientHeight;
       if (r.bottom > viewH - 12) {
-        try {
-          quizFeedback.scrollIntoView({ behavior: 'smooth', block: 'end' });
-        } catch (e) {
-          quizFeedback.scrollIntoView(false);
-        }
+        // rolagem direta: a suave travava o motor do Safari no teste
+        window.scrollTo(0, (window.pageYOffset || 0) + (r.bottom - viewH) + 16);
       }
     });
   }
