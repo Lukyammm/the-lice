@@ -113,8 +113,6 @@
 
   document.getElementById('btnStart').addEventListener('click', () => {
     SoundEngine.ensureContext();
-    // Sem musica: so liga o audio mudo que libera o som no iPhone no modo silencioso
-    SoundEngine.startMusic('bg');
     SoundEngine.playSoftTap();
     initAct1();
     showScreen('act1');
