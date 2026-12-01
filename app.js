@@ -1,61 +1,80 @@
-/* ==========================================================================
-   The Lice · Missão Aniversário (Edição Finlândia -7°C)
-   Interactive 3-Act Experience
-   ========================================================================== */
+/* The Lice: presente de aniversario em 3 atos */
 
 (() => {
   'use strict';
 
-  /* ==================== 1. SNOWFALL CANVAS ==================== */
+  /* ==================== 1. NEVE ==================== */
   const snowCanvas = document.getElementById('snowCanvas');
   const snowCtx = snowCanvas.getContext('2d');
   let flakes = [];
   let snowBoost = 1;
+  let snowW = 0;
+  let snowH = 0;
 
-  function resizeSnow() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    snowCanvas.width = window.innerWidth * dpr;
-    snowCanvas.height = window.innerHeight * dpr;
-    snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const count = Math.min(72, Math.floor(window.innerWidth / 6));
-    flakes = Array.from({ length: count }, () => ({
-      x: Math.random() * window.innerWidth,
-      y: Math.random() * window.innerHeight,
+  function makeFlake(w, h) {
+    return {
+      x: Math.random() * w,
+      y: Math.random() * h,
       r: Math.random() * 2.1 + 0.7,
       vy: Math.random() * 0.75 + 0.3,
       vx: (Math.random() - 0.5) * 0.35,
       alpha: Math.random() * 0.55 + 0.25,
       sway: Math.random() * Math.PI * 2
-    }));
+    };
   }
 
+  // No iPhone a barra do Safari aparece e some ao rolar e dispara "resize".
+  // A neve so e refeita quando a largura muda (girar o celular), senao ela pula.
+  function resizeSnow() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const widthChanged = Math.abs(w - snowW) > 1;
+    snowW = w;
+    snowH = h;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    snowCanvas.width = Math.round(w * dpr);
+    snowCanvas.height = Math.round(h * dpr);
+    if (snowCtx) snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (widthChanged || flakes.length === 0) {
+      const count = Math.min(72, Math.floor(w / 6));
+      flakes = Array.from({ length: count }, () => makeFlake(w, h));
+    }
+  }
+
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   function animateSnow() {
-    snowCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    if (!snowCtx) return;
+    snowCtx.clearRect(0, 0, snowW, snowH);
     for (const f of flakes) {
       f.sway += 0.014;
       f.x += f.vx + Math.sin(f.sway) * 0.28;
       f.y += f.vy * snowBoost;
 
-      if (f.y > window.innerHeight + 6) {
+      if (f.y > snowH + 6) {
         f.y = -6;
-        f.x = Math.random() * window.innerWidth;
+        f.x = Math.random() * snowW;
       }
-      if (f.x > window.innerWidth + 6) f.x = -6;
-      if (f.x < -6) f.x = window.innerWidth + 6;
+      if (f.x > snowW + 6) f.x = -6;
+      if (f.x < -6) f.x = snowW + 6;
 
       snowCtx.beginPath();
       snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
       snowCtx.fillStyle = `rgba(232, 242, 255, ${f.alpha})`;
       snowCtx.fill();
     }
-    requestAnimationFrame(animateSnow);
+    if (!reduceMotion) requestAnimationFrame(animateSnow);
   }
 
   resizeSnow();
-  window.addEventListener('resize', resizeSnow);
+  window.addEventListener('resize', () => {
+    resizeSnow();
+    if (reduceMotion) animateSnow();
+  });
+  window.addEventListener('orientationchange', () => setTimeout(resizeSnow, 250));
   requestAnimationFrame(animateSnow);
 
-  /* ==================== 2. NAVIGATION & SOUND ==================== */
+  /* ==================== 2. NAVEGACAO E SOM ==================== */
   const screens = {
     cover: document.getElementById('screenCover'),
     act1: document.getElementById('screenAct1'),
@@ -73,7 +92,11 @@
     Object.entries(screens).forEach(([k, el]) => {
       el.classList.toggle('active', k === key);
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    try {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) {
+      window.scrollTo(0, 0);
+    }
 
     const actMap = { act1: 1, act2: 2, act3: 3, cake: 3, final: 4 };
     const currentAct = actMap[key] || 0;
@@ -103,7 +126,7 @@
     showScreen('act1');
   });
 
-  /* ==================== 3. ACT 1: 108 CRYSTAL BALLS ==================== */
+  /* ==================== 3. ATO I: 108 BOLINHAS ==================== */
   const crystalsGrid = document.getElementById('crystalsGrid');
   const crystalCountEl = document.getElementById('crystalCount');
   const crystalBar = document.getElementById('crystalBar');
@@ -112,15 +135,15 @@
 
   const JUMP_COUNTS = [12, 27, 44, 63, 78, 91, 101, 106, 108];
   const CRYSTAL_QUIPS = [
-    'Tirando um por um esses fios...',
-    'Água, sabão e paciência finlandesa.',
-    'Limpeza metódica nível profissional.',
-    'Quem levanta sofá sozinha limpa isso rindo.',
-    'Pintou parede à meia-noite e sobreviveu.',
-    'Quase lá. A cozinha ainda levou mais horas.',
-    'Faltam só algumas bolinhas...',
-    'Última bolinha do lustre!',
-    '108/108! Brilhando mais que neve nova.'
+    'Tirando um por um desses fios.',
+    'Sabão e água, uma por uma, na mão.',
+    'Olha a cor que tava os coiso do lustre.',
+    'Quem levanta sofá sozinha lava isso rindo.',
+    'Mais fácil que pintar parede à meia-noite.',
+    'Já dá pra ver o brilho.',
+    'Faltam poucas.',
+    'Última.',
+    'Pronto. Lustre de casa nova.'
   ];
 
   let cleanedCount = 0;
@@ -130,7 +153,7 @@
     cleanedCount = 0;
     crystalCountEl.textContent = '0';
     crystalBar.style.width = '0%';
-    act1Status.textContent = 'Toque ou passe o dedo nas bolinhas para lavar na mão.';
+    act1Status.textContent = 'Toca ou passa o dedo nas bolinhas.';
     pradaReward.classList.remove('show');
     pradaReward.setAttribute('aria-hidden', 'true');
     warmGlow.classList.remove('lit');
@@ -141,7 +164,7 @@
       btn.type = 'button';
       btn.className = 'crystal-item';
       btn.dataset.idx = String(i);
-      btn.setAttribute('aria-label', `Cristal ${i + 1}`);
+      btn.setAttribute('aria-label', `Bolinha ${i + 1}`);
       btn.innerHTML = `
         <span class="crystal-wire"></span>
         <span class="crystal-orb"><span>${i + 1}</span></span>
@@ -155,6 +178,11 @@
     }
   }
 
+  // Se o iPhone transformar o gesto em rolagem, para de limpar
+  crystalsGrid.addEventListener('pointercancel', () => {
+    isSwipingCrystals = false;
+  });
+
   crystalsGrid.addEventListener('pointermove', (e) => {
     if (!isSwipingCrystals) return;
     const el = document.elementFromPoint(e.clientX, e.clientY);
@@ -162,8 +190,10 @@
     if (btn) polishCrystal(btn);
   });
 
-  window.addEventListener('pointerup', () => {
-    isSwipingCrystals = false;
+  ['pointerup', 'pointercancel'].forEach((type) => {
+    window.addEventListener(type, () => {
+      isSwipingCrystals = false;
+    });
   });
 
   function polishCrystal(btn) {
@@ -185,11 +215,14 @@
     crystalBar.style.width = `${Math.round((displayVal / 108) * 100)}%`;
 
     if (cleanedCount === 9) {
+      isSwipingCrystals = false;
       warmGlow.classList.add('lit');
       setTimeout(() => {
         SoundEngine.playRewardArpeggio();
+        pradaReward.scrollTop = 0;
         pradaReward.classList.add('show');
         pradaReward.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('modal-open');
       }, 650);
     }
   }
@@ -198,11 +231,12 @@
     SoundEngine.playSoftTap();
     pradaReward.classList.remove('show');
     pradaReward.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('modal-open');
     initAct2();
     showScreen('act2');
   });
 
-  /* ==================== 4. ACT 2: BRAZIL-FINLAND QUIZ ==================== */
+  /* ==================== 4. ATO II: PERGUNTAS ==================== */
   const quizCounter = document.getElementById('quizCounter');
   const quizTag = document.getElementById('quizTag');
   const quizQuestion = document.getElementById('quizQuestion');
@@ -216,62 +250,62 @@
 
   const QUIZ_CARDS = [
     {
-      tag: 'CEARENSÊS',
-      question: 'Você já tá contrabandeando gíria cearense pra Finlândia. Quando alguém acorda de manhã cedo já soltando piada sem parar, essa pessoa tá:',
+      tag: 'Cearensês',
+      question: 'Quando alguém acorda cedo e já começa com graça, em cearensês essa pessoa tá:',
       options: [
         {
           label: 'Frescando',
-          reply: 'Acertou, manxo. Você usou "frescando" pela primeira vez na vida e já mandou no timing perfeito.'
+          reply: 'Acertou, manxo. Primeira vez que tu usou a palavra e já usou certinho.'
         },
         {
           label: 'Pei bufo',
-          reply: 'Quase! "Pei bufo" é na hora, de repente (tipo arrematar sapato Prada no brechó sueco). Mas tá aprovada no intercâmbio.'
+          reply: 'Quase. "Pei bufo" é na hora, de repente. Tipo achar Prada num brechó da Suécia.'
         },
         {
           label: 'É dentu',
-          reply: 'Aí dento! Essa entra em outra categoria de resposta, mas só pela pronúncia já ganhou nota 10 no Ceará.'
+          reply: 'Errou, mas "é dentu" eu aceito como resposta pra qualquer coisa.'
         },
         {
           label: 'Hit the road dude',
-          reply: 'Hit the road dude Pro Max. Essa é a resposta oficial pra quando a conversa passa do limite.'
+          reply: 'Hit the road dude pro max. Justo, essa eu mereci.'
         }
       ]
     },
     {
-      tag: 'JUSTIÇA NO CINEMA',
-      question: 'Hora de encerrar a polêmica em cartório: toca ou não toca "Live and Let Die" no Shrek quando o pai da Fiona morre?',
+      tag: 'Shrek',
+      question: 'Pra encerrar a polêmica: toca ou não toca "Live and Let Die" no Shrek, quando o pai da Fiona morre?',
       options: [
         {
-          label: 'Toca SIM, você que tava viajando',
-          reply: 'Veredito registrado: você tinha razão, eu fui derrotado pelo meu próprio mansplaining. (E até hoje ninguém sabe quem é Sheila.)'
+          label: 'Toca sim, tu que tava viajando',
+          reply: 'Tu tinha razão e eu perdi pro meu próprio mansplaining. E até hoje ninguém sabe quem é Sheila.'
         },
         {
-          label: 'Toca sim, e sem discussão que dá preguiça',
-          reply: 'Aceito a derrota com dignidade. Inclusive se eu tentar discutir, já sei tua resposta oficial: "preguiça do caraio".'
+          label: 'Toca sim, e discutir dá preguiça',
+          reply: 'Derrota aceita. Se eu insistir, já sei a resposta: "preguiça do caraio".'
         }
       ]
     },
     {
-      tag: 'MODO -7°C',
-      question: 'Sensação térmica de -7°C lá fora e a tese do mestrado olhando pra sua cara. Qual é o combo oficial pra aguentar?',
+      tag: '-7°C',
+      question: 'Sensação térmica de -7°C lá fora e a tese esperando. Como sobreviver?',
       options: [
         {
-          label: 'Nocco + cobertor elétrico + vista do castelo',
-          reply: 'Combo aprovado. Cafeína sueca na veia, zero suor e vista de castelo medieval enquanto termina a tese.'
+          label: 'Nocco e cobertor elétrico',
+          reply: 'Aprovado. Cafeína por dentro, cobertor por fora, e a tese que lute.'
         },
         {
-          label: 'Desligar tudo e dormir vendo How It’s Made',
-          reply: 'Clássico absoluto. Nada como assistir como fabricam peças industriais até o olho fechar de cansaço.'
+          label: 'Desligar tudo e ver How It’s Made',
+          reply: 'Clássico. Ver como fabricam qualquer coisa e esquecer da tese por meia hora.'
         },
         {
-          label: 'Ligar a sauna do apê (modo Fortaleza)',
-          reply: 'Aqui em Fortaleza a sauna já vem instalada no tamanho da cidade inteira, 24h por dia, sem botão de desligar.'
+          label: 'Ir pra sauna (modo Fortaleza)',
+          reply: 'Aqui em Fortaleza a sauna é a cidade inteira, e não tem botão de desligar.'
         }
       ]
     },
     {
-      tag: 'INAUGURAÇÃO',
-      question: 'Registro histórico pendente: esse apartamento finlandês é antigo e nunca presenciou cultura brasileira de alto nível. Vamos inaugurar oficialmente?',
+      tag: 'Passinho',
+      question: 'Tu disse que ninguém nunca tinha mandado um passinho do Romano nesse apartamento. Bora oficializar?',
       isPassinho: true
     }
   ];
@@ -285,7 +319,7 @@
 
   function renderQuizCard() {
     const item = QUIZ_CARDS[quizIndex];
-    quizCounter.textContent = `ETAPA ${quizIndex + 1} DE ${QUIZ_CARDS.length}`;
+    quizCounter.textContent = `${quizIndex + 1} de ${QUIZ_CARDS.length}`;
     quizTag.textContent = item.tag;
     quizQuestion.textContent = item.question;
     quizFeedback.classList.add('hidden');
@@ -297,7 +331,7 @@
       nordicFloor.classList.remove('dancing', 'stamped');
       btnPassinho.classList.remove('hidden');
       btnPassinho.disabled = false;
-      btnPassinho.textContent = 'Mandar o Passinho do Romano';
+      btnPassinho.textContent = 'Mandar o passinho do Romano';
       btnQuizNext.textContent = 'Ir pro presente de verdade';
     } else {
       quizOptions.classList.remove('hidden');
@@ -318,15 +352,31 @@
           btn.classList.add('selected');
           quizFeedbackText.textContent = opt.reply;
           quizFeedback.classList.remove('hidden');
+          revealFeedback();
         });
         quizOptions.appendChild(btn);
       });
     }
   }
 
+  // Em celular pequeno a resposta e o botao "Proxima" ficam abaixo da dobra.
+  function revealFeedback() {
+    requestAnimationFrame(() => {
+      const r = quizFeedback.getBoundingClientRect();
+      const viewH = window.innerHeight || document.documentElement.clientHeight;
+      if (r.bottom > viewH - 12) {
+        try {
+          quizFeedback.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        } catch (e) {
+          quizFeedback.scrollIntoView(false);
+        }
+      }
+    });
+  }
+
   btnPassinho.addEventListener('click', () => {
     btnPassinho.disabled = true;
-    btnPassinho.textContent = 'Inaugurando o piso nórdico...';
+    btnPassinho.textContent = 'Mandando o passinho...';
     nordicFloor.classList.add('dancing');
     SoundEngine.playPassinhoBeat();
 
@@ -334,8 +384,9 @@
       nordicFloor.classList.add('stamped');
       btnPassinho.classList.add('hidden');
       quizFeedbackText.textContent =
-        'Oficialmente registrado: primeiro Passinho do Romano da história do prédio. (E a lentilha continua não sendo atípica.)';
+        'Registrado: primeiro passinho do Romano da história desse apartamento. E lentilha continua não sendo atípica.';
       quizFeedback.classList.remove('hidden');
+      revealFeedback();
     }, 1500);
   });
 
@@ -350,24 +401,24 @@
     }
   });
 
-  /* ==================== 5. ACT 3: PLAYABLE PIANO ==================== */
-  // Verified notes of "Je te laisserai des mots" — Patrick Watson (D Major / B Minor, 3/4 waltz)
+  /* ==================== 5. ATO III: PIANO ==================== */
+  // "Je te laisserai des mots", Patrick Watson: melodia em Re maior / Si menor, valsa 3/4
   const SONG_SEQUENCE = [
-    // Phrase 1: "Je te laisserai des mots" (G major waltz)
+    // Frase 1
     { note: 'B4', label: 'Si', chord: ['G2', ['D3', 'B3']], lyric: 'Je te laisserai des mots...' },
     { note: 'A4', label: 'Lá' },
     { note: 'G4', label: 'Sol', chord: ['D3', ['G3', 'B3']] },
     { note: 'E4', label: 'Mi' },
     { note: 'D4', label: 'Ré', chord: ['G2', ['D3', 'B3']] },
 
-    // Phrase 2: "En-dessous de ta porte" (G major waltz)
+    // Frase 2
     { note: 'B4', label: 'Si', lyric: 'En-dessous de ta porte...' },
     { note: 'E5', label: 'Mi', chord: ['D3', ['G3', 'B3']] },
     { note: 'D5', label: 'Ré' },
     { note: 'C#5', label: 'Dó#' },
     { note: 'D5', label: 'Ré', chord: ['G2', ['D3', 'B3']] },
 
-    // Phrase 3: "En-dessous des murs qui chantent" (Bm -> A -> G)
+    // Frase 3
     { note: 'B4', label: 'Si', lyric: 'En-dessous des murs qui chantent...' },
     { note: 'E5', label: 'Mi' },
     { note: 'C#5', label: 'Dó#' },
@@ -379,7 +430,7 @@
     { note: 'C#5', label: 'Dó#' },
     { note: 'B4', label: 'Si', chord: ['G2', ['D3', 'B3']] },
 
-    // Phrase 4: Climax "Tout près de la place où tes pieds passent" (Bm -> A -> G)
+    // Frase 4
     { note: 'B4', label: 'Si', lyric: 'Tout près de la place où tes pieds passent...' },
     { note: 'D5', label: 'Ré' },
     { note: 'E5', label: 'Mi' },
@@ -391,10 +442,10 @@
     { note: 'E5', label: 'Mi', chord: ['A2', ['E3', 'C#4']] },
     { note: 'D5', label: 'Ré' },
     { note: 'E5', label: 'Mi' },
-    { note: 'D5', label: 'Ré', chord: ['G2', ['D3', 'B3']], lyric: 'Primeira música concluída.' }
+    { note: 'D5', label: 'Ré', chord: ['G2', ['D3', 'B3']], lyric: 'Pronto. Primeira música.' }
   ];
 
-  // 11 white keys from D4 to G5 + matching black keys
+  // 11 teclas brancas, de Re4 a Sol5
   const WHITE_KEYS = [
     { note: 'D4', label: 'Ré' },
     { note: 'E4', label: 'Mi' },
@@ -409,7 +460,7 @@
     { note: 'G5', label: 'Sol' }
   ];
 
-  // Black keys positioned between white key indices (0-based left edge in white-key units)
+  // Teclas pretas: posicao em unidades de tecla branca
   const BLACK_KEYS = [
     { note: 'D#4', label: 'D#', pos: 0.68 },
     { note: 'F#4', label: 'F#', pos: 2.68 },
@@ -469,7 +520,7 @@
       keyElements.set(k.note, btn);
     });
 
-    // Build 16 cozy warm string-light bulbs
+    // 16 lampadas do varal
     stringLightsEl.innerHTML = '';
     for (let i = 0; i < 16; i++) {
       const bulb = document.createElement('span');
@@ -517,13 +568,13 @@
     pianoProgressText.textContent = `${songStep} / ${total}`;
     pianoProgressBar.style.width = `${Math.round((songStep / total) * 100)}%`;
 
-    // Light up string bulbs proportionally
+    // Acende o varal conforme o progresso
     const bulbs = stringLightsEl.querySelectorAll('.bulb');
     const litCount = Math.round((songStep / total) * bulbs.length);
     bulbs.forEach((b, i) => b.classList.toggle('on', i < litCount));
 
     if (songStep >= total) {
-      pianoNextHint.textContent = 'Aula 0 concluída · pode tocar livre se quiser';
+      pianoNextHint.textContent = 'Aula 0 concluída. Agora pode tocar livre.';
       return;
     }
 
@@ -532,9 +583,9 @@
     if (targetBtn) targetBtn.classList.add('target');
 
     if (songStep === 0) {
-      pianoLyric.textContent = 'Toque a tecla iluminada para começar';
+      pianoLyric.textContent = 'Toca a tecla que acender';
     }
-    pianoNextHint.textContent = `Toque: ${current.label} (${current.note.replace(/[45]/g, '')})`;
+    pianoNextHint.textContent = `${current.label} (${current.note.replace(/[45]/g, '')})`;
   }
 
   function spawnKeyParticle(btn) {
@@ -576,7 +627,7 @@
       }
     }
 
-    // Free play note (never punishes a wrong tap!)
+    // Nota fora da sequencia: toca normal, sem punir
     SoundEngine.playPianoNote(note, 0.62, 1.8, 0);
   }
 
@@ -585,7 +636,7 @@
     stopAutoDemo();
     warmGlow.classList.add('lit');
 
-    // Final lush D -> F# -> Gmaj7 resolution arpeggio
+    // Acorde final
     setTimeout(() => {
       SoundEngine.playPianoNote('D3', 0.42, 2.2, 0);
       SoundEngine.playPianoNote('F#3', 0.42, 2.2, 0.35);
@@ -613,7 +664,7 @@
     }
   }
 
-  // Natural waltz pacing for optional auto-preview
+  // Tempo de cada nota no modo tocar sozinho
   const AUTO_DELAYS = [
     780, 320, 760, 320, 860,
     560, 680, 340, 340, 880,
@@ -665,7 +716,7 @@
     }
   });
 
-  /* ==================== 6. CAKE & FINAL CARD ==================== */
+  /* ==================== 6. BOLO E CARTAO ==================== */
   const btnBlowCandle = document.getElementById('btnBlowCandle');
   const cakeTapHint = document.getElementById('cakeTapHint');
   const cakeSub = document.getElementById('cakeSub');
@@ -674,16 +725,16 @@
   function initCakeScreen() {
     candleBlown = false;
     btnBlowCandle.classList.remove('blown');
-    cakeTapHint.textContent = 'Toque na chama';
+    cakeTapHint.textContent = 'Toca na chama';
     cakeSub.textContent =
-      'Já que hoje você teve que fazer o próprio bolo, nesse aqui não tem louça pra lavar. Faz um pedido e toca na chama para apagar a vela.';
+      'Tu fez teu próprio bolo hoje, então esse aqui vem pronto e sem louça pra lavar. Faz um pedido e toca na chama.';
   }
 
   btnBlowCandle.addEventListener('click', () => {
     if (candleBlown) return;
     candleBlown = true;
     btnBlowCandle.classList.add('blown');
-    cakeTapHint.textContent = 'Pedido registrado...';
+    cakeTapHint.textContent = 'Pedido feito';
     snowBoost = 1.6;
     SoundEngine.playCandleBlow();
 
@@ -693,7 +744,7 @@
     }, 1750);
   });
 
-  /* ==================== 7. FINAL ACTIONS ==================== */
+  /* ==================== 7. BOTOES DO FIM ==================== */
   document.getElementById('btnReplayPiano').addEventListener('click', () => {
     SoundEngine.playSoftTap();
     showScreen('act3');

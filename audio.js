@@ -1,13 +1,67 @@
-/* ==========================================================================
-   Web Audio Felt-Piano, Crystal Chimes & Cozy Effects Engine
-   Zero external MP3 dependencies — unlocks cleanly on first user interaction.
-   ========================================================================== */
+/* Som do site: piano, cristais e efeitos, gerados no navegador (Web Audio). */
 
 const SoundEngine = (() => {
   let ctx = null;
   let masterGain = null;
   let reverbNode = null;
   let muted = false;
+
+  // iPhone: sem isso o Web Audio fica mudo quando o celular esta no modo silencioso.
+  // iOS 17+ tem a Audio Session API; nos mais antigos, um audio HTML silencioso em loop
+  // muda a sessao de audio para "reproducao" e o som passa a sair mesmo no silencioso.
+  const hasAudioSession = (() => {
+    try {
+      if (navigator.audioSession) {
+        navigator.audioSession.type = 'playback';
+        return true;
+      }
+    } catch (e) { /* segue com o plano B */ }
+    return false;
+  })();
+
+  let silentEl = null;
+
+  function makeSilentWavUrl() {
+    const rate = 8000;
+    const samples = 4000;
+    const buf = new ArrayBuffer(44 + samples * 2);
+    const v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + samples * 2, true); w(8, 'WAVE');
+    w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, samples * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+
+  function unlockSilentMode() {
+    if (hasAudioSession) return;
+    try {
+      if (!silentEl) {
+        silentEl = document.createElement('audio');
+        silentEl.setAttribute('playsinline', '');
+        silentEl.setAttribute('x-webkit-airplay', 'deny');
+        silentEl.preload = 'auto';
+        silentEl.loop = true;
+        silentEl.src = makeSilentWavUrl();
+      }
+      if (silentEl.paused) {
+        const p = silentEl.play();
+        if (p && p.catch) p.catch(() => {});
+      }
+    } catch (e) { /* sem plano B, o resto do site segue */ }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (silentEl && !silentEl.paused) silentEl.pause();
+    } else if (ctx && ctx.state !== 'running') {
+      try {
+        const p = ctx.resume();
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) { /* tenta de novo no proximo toque */ }
+    }
+  });
 
   const NOTE_FREQS = {
     'G2': 98.00,
@@ -62,26 +116,43 @@ const SoundEngine = (() => {
     if (!ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
-      ctx = new AudioCtx();
-      masterGain = ctx.createGain();
-      masterGain.gain.value = muted ? 0 : 0.85;
+      try {
+        ctx = new AudioCtx();
+        masterGain = ctx.createGain();
+        masterGain.gain.value = muted ? 0 : 0.85;
 
-      // Warm room reverb parallel send
-      reverbNode = ctx.createConvolver();
-      reverbNode.buffer = createImpulseResponse(ctx, 2.2, 2.6);
+        // Reverb leve de sala
+        reverbNode = ctx.createConvolver();
+        reverbNode.buffer = createImpulseResponse(ctx, 2.2, 2.6);
 
-      const wetGain = ctx.createGain();
-      wetGain.gain.value = 0.34;
-      reverbNode.connect(wetGain);
-      wetGain.connect(masterGain);
+        const wetGain = ctx.createGain();
+        wetGain.gain.value = 0.34;
+        reverbNode.connect(wetGain);
+        wetGain.connect(masterGain);
 
-      masterGain.connect(ctx.destination);
+        masterGain.connect(ctx.destination);
+      } catch (e) {
+        ctx = null;
+        return null;
+      }
     }
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+    // No iPhone o estado pode ser "suspended" ou "interrupted" (ligacao, troca de app).
+    if (ctx.state !== 'running') {
+      try {
+        const p = ctx.resume();
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) { /* tenta de novo no proximo toque */ }
     }
+    unlockSilentMode();
     return ctx;
   }
+
+  // Todo toque reabre o audio se o iPhone tiver pausado (volta do WhatsApp, ligacao).
+  ['touchend', 'click'].forEach((type) => {
+    document.addEventListener(type, () => {
+      if (ctx && ctx.state !== 'running') ensureContext();
+    }, { passive: true, capture: true });
+  });
 
   function setMuted(isMuted) {
     muted = isMuted;
@@ -94,9 +165,6 @@ const SoundEngine = (() => {
     return muted;
   }
 
-  /**
-   * Warm Felt Upright Piano tone (Patrick Watson intimate vibe)
-   */
   function playPianoNote(noteName, velocity = 0.72, duration = 2.4, delaySec = 0) {
     const c = ensureContext();
     if (!c || muted) return;
@@ -105,7 +173,6 @@ const SoundEngine = (() => {
 
     const now = c.currentTime + delaySec;
 
-    // Lowpass filter softens brightness like felt over strings
     const filter = c.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(Math.min(2600, freq * 5.2), now);
@@ -119,7 +186,6 @@ const SoundEngine = (() => {
     noteGain.gain.exponentialRampToValueAtTime(peak * 0.42, now + 0.32);
     noteGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
-    // 3 gentle harmonics (warm fundamental + subtle 2nd & 3rd)
     const partials = [
       { mult: 1.0, type: 'triangle', gain: 0.78, detune: -2 },
       { mult: 1.0, type: 'sine', gain: 0.55, detune: 2.2 },
@@ -140,7 +206,6 @@ const SoundEngine = (() => {
       osc.stop(now + duration + 0.05);
     });
 
-    // Subtle soft felt hammer thump
     const hammerOsc = c.createOscillator();
     const hammerGain = c.createGain();
     hammerOsc.type = 'sine';
@@ -157,9 +222,6 @@ const SoundEngine = (() => {
     noteGain.connect(reverbNode);
   }
 
-  /**
-   * Soft waltz left-hand accompaniment (bass + gentle upper dyad)
-   */
   function playWaltzChord(bassNote, upperNotes = [], velocity = 0.44) {
     playPianoNote(bassNote, velocity * 1.05, 2.8, 0);
     upperNotes.forEach((n, idx) => {
@@ -168,9 +230,6 @@ const SoundEngine = (() => {
     });
   }
 
-  /**
-   * Crystal chandelier chime when polishing a glass sphere
-   */
   function playCrystalChime(stepIndex) {
     const c = ensureContext();
     if (!c || muted) return;
@@ -207,9 +266,6 @@ const SoundEngine = (() => {
     osc2.stop(now + 1.15);
   }
 
-  /**
-   * Warm reward arpeggio (Prada unlock / Celebration)
-   */
   function playRewardArpeggio() {
     const notes = ['D4', 'F#4', 'A4', 'C#5', 'D5', 'F#5'];
     notes.forEach((n, i) => {
@@ -217,9 +273,6 @@ const SoundEngine = (() => {
     });
   }
 
-  /**
-   * Short playful Passinho beat (1.4s lighthearted rhythm)
-   */
   function playPassinhoBeat() {
     const c = ensureContext();
     if (!c || muted) return;
@@ -238,21 +291,16 @@ const SoundEngine = (() => {
       osc.start(now + t);
       osc.stop(now + t + 0.18);
     });
-    // Funky little synth notes on top
     ['D5', 'F#5', 'G5', 'A5'].forEach((n, i) => {
       playPianoNote(n, 0.42, 0.35, 0.12 + i * 0.28);
     });
   }
 
-  /**
-   * Candle blow puff + gentle celebratory chord
-   */
   function playCandleBlow() {
     const c = ensureContext();
     if (!c || muted) return;
     const now = c.currentTime;
 
-    // Soft filtered air-puff noise
     const bufSize = Math.floor(c.sampleRate * 0.45);
     const buffer = c.createBuffer(1, bufSize, c.sampleRate);
     const data = buffer.getChannelData(0);
@@ -279,29 +327,34 @@ const SoundEngine = (() => {
     g.connect(masterGain);
     noise.start(now);
 
-    // Warm birthday resolution chord
     ['G2', 'D3', 'B3', 'D4', 'F#4', 'B4', 'D5'].forEach((n, i) => {
       playPianoNote(n, 0.52, 3.2, 0.35 + i * 0.08);
     });
   }
 
-  /**
-   * Soft click chime
-   */
   function playSoftTap() {
     playPianoNote('A4', 0.32, 0.55, 0);
   }
 
+  // Se o audio falhar por qualquer motivo, o site continua andando sem som.
+  const safe = (fn) => (...args) => {
+    try {
+      return fn(...args);
+    } catch (e) {
+      return null;
+    }
+  };
+
   return {
-    ensureContext,
-    setMuted,
+    ensureContext: safe(ensureContext),
+    setMuted: safe(setMuted),
     isMuted,
-    playPianoNote,
-    playWaltzChord,
-    playCrystalChime,
-    playRewardArpeggio,
-    playPassinhoBeat,
-    playCandleBlow,
-    playSoftTap
+    playPianoNote: safe(playPianoNote),
+    playWaltzChord: safe(playWaltzChord),
+    playCrystalChime: safe(playCrystalChime),
+    playRewardArpeggio: safe(playRewardArpeggio),
+    playPassinhoBeat: safe(playPassinhoBeat),
+    playCandleBlow: safe(playCandleBlow),
+    playSoftTap: safe(playSoftTap)
   };
 })();
