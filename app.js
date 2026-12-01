@@ -86,9 +86,12 @@
 
   const actDots = document.getElementById('actDots');
   const warmGlow = document.getElementById('warmGlow');
-  const soundToggle = document.getElementById('soundToggle');
+
+  // Orbiter: baixinha no começo, some no piano e no bolo, volta inteira no cartão final
+  const MUSIC_BY_SCREEN = { cover: 'bg', act1: 'bg', act2: 'bg', act3: 'off', cake: 'off', final: 'full' };
 
   function showScreen(key) {
+    SoundEngine.setMusicMode(MUSIC_BY_SCREEN[key] || 'bg');
     Object.entries(screens).forEach(([k, el]) => {
       el.classList.toggle('active', k === key);
     });
@@ -112,15 +115,9 @@
     }
   }
 
-  soundToggle.addEventListener('click', () => {
-    SoundEngine.ensureContext();
-    const next = !SoundEngine.isMuted();
-    SoundEngine.setMuted(next);
-    soundToggle.classList.toggle('muted', next);
-  });
-
   document.getElementById('btnStart').addEventListener('click', () => {
     SoundEngine.ensureContext();
+    SoundEngine.startMusic('bg');
     SoundEngine.playSoftTap();
     initAct1();
     showScreen('act1');

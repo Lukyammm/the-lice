@@ -4,22 +4,206 @@ const SoundEngine = (() => {
   let ctx = null;
   let masterGain = null;
   let reverbNode = null;
-  let muted = false;
+  const muted = false; // o site nao tem mais botao de mudo: o som fica sempre ligado
+  const MASTER = 1.7;
 
   // iPhone: sem isso o Web Audio fica mudo quando o celular esta no modo silencioso.
-  // iOS 17+ tem a Audio Session API; nos mais antigos, um audio HTML silencioso em loop
-  // muda a sessao de audio para "reproducao" e o som passa a sair mesmo no silencioso.
-  const hasAudioSession = (() => {
-    try {
-      if (navigator.audioSession) {
-        navigator.audioSession.type = 'playback';
-        return true;
-      }
-    } catch (e) { /* segue com o plano B */ }
-    return false;
-  })();
+  // iOS 17+ tem a Audio Session API. Alem dela, a Orbiter toca num elemento <audio>
+  // que nunca para (fica em volume zero no piano e no bolo): enquanto um <audio> toca,
+  // o iPhone trata a pagina como "reproducao" e o piano sai mesmo no silencioso.
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  } catch (e) { /* segue com a musica como garantia */ }
 
+  /* ---------- Orbiter de fundo ---------- */
+  let musicEl = document.getElementById('bgMusic');
+  const LEVEL = { bg: 0.42, full: 1, off: 0 };
+  let musicGain = null;
+  let musicAnalyser = null;
+  let needPlain = false;
+  let plainMode = false;
+  let musicRouted = false;
+  let musicFailed = !musicEl;
+  let musicStarted = false;
+  let musicMode = 'bg';
+  let resumeAt = 0;
+  let fadeTimer = null;
+
+  if (musicEl) {
+    musicEl.addEventListener('error', () => {
+      musicFailed = true;
+      unlockSilentMode();
+    });
+  }
+
+  function playMusicEl() {
+    if (musicFailed || !musicEl.paused) return;
+    try {
+      const p = musicEl.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* tenta de novo no proximo toque */ }
+  }
+
+  // Passa a musica pelo Web Audio: e o unico jeito de mudar o volume dela no iPhone.
+  function routeMusic() {
+    if (musicRouted || musicFailed || !ctx) return;
+    try {
+      const src = ctx.createMediaElementSource(musicEl);
+      musicAnalyser = ctx.createAnalyser();
+      musicAnalyser.fftSize = 2048;
+      musicGain = ctx.createGain();
+      musicGain.gain.value = 0;
+      src.connect(musicAnalyser);
+      musicAnalyser.connect(musicGain);
+      musicGain.connect(ctx.destination);
+      musicRouted = true;
+    } catch (e) {
+      musicRouted = false;
+    }
+  }
+
+  // Confere se a musica esta mesmo saindo pelo Web Audio. Se estiver muda (audio travado,
+  // bug do aparelho), no proximo toque ela passa a tocar direto pelo navegador.
+  function verifyMusic() {
+    if (!musicRouted || plainMode || musicFailed || document.hidden) return;
+    if (musicEl.paused || musicEl.currentTime < 0.8) {
+      setTimeout(verifyMusic, 1500);
+      return;
+    }
+    if (!ctx || ctx.state !== 'running') {
+      needPlain = true;
+      return;
+    }
+    const data = new Float32Array(musicAnalyser.fftSize);
+    let reads = 0;
+    let peak = 0;
+    const probe = setInterval(() => {
+      try {
+        musicAnalyser.getFloatTimeDomainData(data);
+        for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+      } catch (e) { /* sem leitura: conta como mudo */ }
+      reads += 1;
+      if (reads >= 6) {
+        clearInterval(probe);
+        if (peak === 0) needPlain = true;
+      }
+    }, 120);
+  }
+
+  function switchToPlainMusic() {
+    if (plainMode) return;
+    plainMode = true;
+    needPlain = false;
+    const at = musicEl.currentTime || 0;
+    const src = musicEl.currentSrc || musicEl.src;
+    try { musicEl.pause(); } catch (e) { /* segue */ }
+    const el = document.createElement('audio');
+    el.setAttribute('playsinline', '');
+    el.preload = 'auto';
+    el.loop = true;
+    el.src = src;
+    document.body.appendChild(el);
+    musicEl = el;
+    musicRouted = false;
+    try { el.currentTime = at; } catch (e) { /* comeca do inicio */ }
+    try { el.volume = LEVEL[musicMode]; } catch (e) { /* iPhone: volume fixo */ }
+    if (musicMode !== 'off') playMusicEl();
+  }
+
+  function applyLevel(level, seconds) {
+    if (musicRouted) {
+      const now = ctx.currentTime;
+      musicGain.gain.cancelScheduledValues(now);
+      musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+      musicGain.gain.linearRampToValueAtTime(level, now + seconds);
+      return;
+    }
+    // Sem Web Audio: volume do proprio elemento (no iPhone ele nao muda, entao pausa no zero)
+    clearInterval(fadeTimer);
+    const from = musicEl.volume;
+    const steps = Math.max(1, Math.round(seconds * 20));
+    let i = 0;
+    if (level > 0) playMusicEl();
+    fadeTimer = setInterval(() => {
+      i += 1;
+      try { musicEl.volume = Math.min(1, Math.max(0, from + (level - from) * (i / steps))); } catch (e) { /* iPhone */ }
+      if (i >= steps) {
+        clearInterval(fadeTimer);
+        if (level === 0) musicEl.pause();
+      }
+    }, 50);
+  }
+
+  function startMusic(mode = 'bg') {
+    ensureContext();
+    // Garantia extra do modo silencioso: um <audio> mudo, iniciado uma vez so, antes da musica
+    startSilentLoop();
+    if (musicFailed) return;
+    routeMusic();
+    musicStarted = true;
+    musicMode = mode;
+    if (!musicRouted) {
+      try { musicEl.volume = 0; } catch (e) { /* iPhone */ }
+    }
+    playMusicEl();
+    applyLevel(LEVEL[mode], 1.5);
+    setTimeout(verifyMusic, 2500);
+  }
+
+  function setMusicMode(mode) {
+    if (musicFailed || !musicStarted || mode === musicMode) return;
+    const prev = musicMode;
+    musicMode = mode;
+    if (mode === 'off') {
+      resumeAt = musicEl.currentTime || 0;
+      applyLevel(0, 1.4);
+      return;
+    }
+    if (prev === 'off' && mode === 'full') {
+      // no cartao final a musica continua de onde parou antes do piano
+      try { musicEl.currentTime = resumeAt; } catch (e) { /* segue de onde estiver */ }
+    }
+    playMusicEl();
+    applyLevel(LEVEL[mode], mode === 'full' ? 2.2 : 1.2);
+    setTimeout(verifyMusic, 2500);
+  }
+
+  function musicShouldPlay() {
+    return musicStarted && !musicFailed && (musicRouted || musicMode !== 'off');
+  }
+
+  function musicState() {
+    return {
+      mode: musicMode,
+      routed: musicRouted,
+      plain: plainMode,
+      needPlain,
+      failed: musicFailed,
+      paused: musicEl ? musicEl.paused : null,
+      time: musicEl ? Math.round(musicEl.currentTime * 10) / 10 : null,
+      gain: musicGain ? Math.round(musicGain.gain.value * 100) / 100 : null,
+      ctx: ctx ? ctx.state : null
+    };
+  }
+
+  /* ---------- Audio mudo para o modo silencioso do iPhone ---------- */
   let silentEl = null;
+  let silentStarted = false;
+
+  function startSilentLoop() {
+    if (silentStarted) return;
+    silentStarted = true;
+    try {
+      silentEl = document.createElement('audio');
+      silentEl.setAttribute('playsinline', '');
+      silentEl.setAttribute('x-webkit-airplay', 'deny');
+      silentEl.preload = 'auto';
+      silentEl.loop = true;
+      silentEl.src = makeSilentWavUrl();
+      const p = silentEl.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* a musica e o ajuste do iOS seguem valendo */ }
+  }
 
   function makeSilentWavUrl() {
     const rate = 8000;
@@ -34,16 +218,14 @@ const SoundEngine = (() => {
     return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
   }
 
+  // Se a musica nao carregar, o audio mudo passa a ser a garantia e volta a tocar a cada toque
   function unlockSilentMode() {
-    if (hasAudioSession) return;
+    if (!musicFailed) return;
     try {
       if (!silentEl) {
-        silentEl = document.createElement('audio');
-        silentEl.setAttribute('playsinline', '');
-        silentEl.setAttribute('x-webkit-airplay', 'deny');
-        silentEl.preload = 'auto';
-        silentEl.loop = true;
-        silentEl.src = makeSilentWavUrl();
+        silentStarted = false;
+        startSilentLoop();
+        return;
       }
       if (silentEl.paused) {
         const p = silentEl.play();
@@ -52,15 +234,20 @@ const SoundEngine = (() => {
     } catch (e) { /* sem plano B, o resto do site segue */ }
   }
 
+  // Saiu do site (WhatsApp, tela bloqueada): pausa a musica. Voltou: retoma.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (silentEl && !silentEl.paused) silentEl.pause();
-    } else if (ctx && ctx.state !== 'running') {
+      if (musicEl && !musicEl.paused) musicEl.pause();
+      return;
+    }
+    if (ctx && ctx.state !== 'running') {
       try {
         const p = ctx.resume();
         if (p && p.catch) p.catch(() => {});
       } catch (e) { /* tenta de novo no proximo toque */ }
     }
+    if (musicShouldPlay()) playMusicEl();
   });
 
   const NOTE_FREQS = {
@@ -119,7 +306,16 @@ const SoundEngine = (() => {
       try {
         ctx = new AudioCtx();
         masterGain = ctx.createGain();
-        masterGain.gain.value = muted ? 0 : 0.85;
+        masterGain.gain.value = MASTER;
+
+        // Compressor: deixa piano e efeitos mais altos no alto-falante do celular sem estourar
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -18;
+        comp.knee.value = 10;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.25;
+        comp.connect(ctx.destination);
 
         // Reverb leve de sala
         reverbNode = ctx.createConvolver();
@@ -130,7 +326,7 @@ const SoundEngine = (() => {
         reverbNode.connect(wetGain);
         wetGain.connect(masterGain);
 
-        masterGain.connect(ctx.destination);
+        masterGain.connect(comp);
       } catch (e) {
         ctx = null;
         return null;
@@ -151,19 +347,11 @@ const SoundEngine = (() => {
   ['touchend', 'click'].forEach((type) => {
     document.addEventListener(type, () => {
       if (ctx && ctx.state !== 'running') ensureContext();
+      if (needPlain) switchToPlainMusic();
+      if (musicShouldPlay() && musicEl.paused) playMusicEl();
+      if (musicFailed) unlockSilentMode();
     }, { passive: true, capture: true });
   });
-
-  function setMuted(isMuted) {
-    muted = isMuted;
-    if (masterGain && ctx) {
-      masterGain.gain.setTargetAtTime(muted ? 0 : 0.85, ctx.currentTime, 0.03);
-    }
-  }
-
-  function isMuted() {
-    return muted;
-  }
 
   function playPianoNote(noteName, velocity = 0.72, duration = 2.4, delaySec = 0) {
     const c = ensureContext();
@@ -333,7 +521,7 @@ const SoundEngine = (() => {
   }
 
   function playSoftTap() {
-    playPianoNote('A4', 0.32, 0.55, 0);
+    playPianoNote('A4', 0.5, 0.6, 0);
   }
 
   // Se o audio falhar por qualquer motivo, o site continua andando sem som.
@@ -347,8 +535,9 @@ const SoundEngine = (() => {
 
   return {
     ensureContext: safe(ensureContext),
-    setMuted: safe(setMuted),
-    isMuted,
+    startMusic: safe(startMusic),
+    setMusicMode: safe(setMusicMode),
+    musicState: safe(musicState),
     playPianoNote: safe(playPianoNote),
     playWaltzChord: safe(playWaltzChord),
     playCrystalChime: safe(playCrystalChime),
